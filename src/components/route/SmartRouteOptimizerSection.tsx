@@ -102,16 +102,20 @@ export const SmartRouteOptimizerSection: React.FC<SmartRouteOptimizerSectionProp
   // Accept destination transfers seamlessly from Explore -> "Plan a route here"
   useEffect(() => {
     if (!prefilledDestination) return;
-    setDestQuery(prefilledDestination.name);
-    setDestHub({
-      id: `explore-${Date.now()}`,
-      name: prefilledDestination.name,
-      landmark: prefilledDestination.fullName || prefilledDestination.name,
-      coordinates: prefilledDestination.coordinates,
-    });
-    if (onClearPrefilledDestination) {
-      onClearPrefilledDestination();
-    }
+    const dest = prefilledDestination;
+    const timer = setTimeout(() => {
+      setDestQuery(dest.name);
+      setDestHub({
+        id: `explore-${Date.now()}`,
+        name: dest.name,
+        landmark: dest.fullName || dest.name,
+        coordinates: dest.coordinates,
+      });
+      if (onClearPrefilledDestination) {
+        onClearPrefilledDestination();
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [prefilledDestination, onClearPrefilledDestination]);
 
   const [showSourceDropdown, setShowSourceDropdown] = useState(false);
@@ -198,7 +202,10 @@ export const SmartRouteOptimizerSection: React.FC<SmartRouteOptimizerSectionProp
   }, [sourceHub, destHub, travelMode, preference]);
 
   useEffect(() => {
-    fetchRealRoutes();
+    const timer = setTimeout(() => {
+      void fetchRealRoutes();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchRealRoutes]);
 
   // Execute geocode query against backend Nominatim + Photon (or Google Places) API
@@ -268,25 +275,32 @@ export const SmartRouteOptimizerSection: React.FC<SmartRouteOptimizerSectionProp
     }
   }, [sourceHub.coordinates]);
 
+  const sourceSuggestionsCountRef = useRef(0);
+  const destSuggestionsCountRef = useRef(0);
+  useEffect(() => {
+    sourceSuggestionsCountRef.current = sourceSuggestions.length;
+    destSuggestionsCountRef.current = destSuggestions.length;
+  }, [sourceSuggestions.length, destSuggestions.length]);
+
   // Debounced live autocomplete for Origin
   useEffect(() => {
     if (!showSourceDropdown) return;
-    if (sourceQuery === sourceHub.name && sourceSuggestions.length === 0) return;
+    if (sourceQuery === sourceHub.name && sourceSuggestionsCountRef.current === 0) return;
     const timer = setTimeout(() => {
       runGeocodeQuery(sourceQuery, 'source', false);
     }, 320);
     return () => clearTimeout(timer);
-  }, [sourceQuery, showSourceDropdown]);
+  }, [sourceQuery, showSourceDropdown, sourceHub.name, runGeocodeQuery]);
 
   // Debounced live autocomplete for Destination
   useEffect(() => {
     if (!showDestDropdown) return;
-    if (destQuery === destHub.name && destSuggestions.length === 0) return;
+    if (destQuery === destHub.name && destSuggestionsCountRef.current === 0) return;
     const timer = setTimeout(() => {
       runGeocodeQuery(destQuery, 'dest', false);
     }, 320);
     return () => clearTimeout(timer);
-  }, [destQuery, showDestDropdown]);
+  }, [destQuery, showDestDropdown, destHub.name, runGeocodeQuery]);
 
   const activeRoute = routes.find((r) => r.id === selectedRouteTier) || routes[0] || null;
   const cleanRoute = routes.find((r) => r.id === 'clean');

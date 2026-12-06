@@ -56,7 +56,8 @@ export const Header: React.FC<HeaderProps> = ({
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
   const [demoDropdownOpen, setDemoDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<Array<{ name: string; fullName: string; coordinates: [number, number] }>>([]);
+  const [rawSearchResults, setRawSearchResults] = useState<Array<{ name: string; fullName: string; coordinates: [number, number] }>>([]);
+  const searchResults = !locationDropdownOpen || searchQuery.trim().length < 3 ? [] : rawSearchResults;
 
   useEffect(() => {
     const updateTime = () => {
@@ -82,15 +83,12 @@ export const Header: React.FC<HeaderProps> = ({
 
   useEffect(() => {
     const q = searchQuery.trim();
-    if (!locationDropdownOpen || q.length < 3) {
-      setSearchResults([]);
-      return;
-    }
+    if (!locationDropdownOpen || q.length < 3) return;
     const timer = setTimeout(() => {
       fetch(`/api/routes/geocode?q=${encodeURIComponent(q)}&lat=${activeLocation.coordinates[0]}&lon=${activeLocation.coordinates[1]}`)
         .then((r) => (r.ok ? r.json() : []))
         .then((data) => {
-          if (Array.isArray(data)) setSearchResults(data.slice(0, 5));
+          if (Array.isArray(data)) setRawSearchResults(data.slice(0, 5));
         })
         .catch(() => {});
     }, 350);

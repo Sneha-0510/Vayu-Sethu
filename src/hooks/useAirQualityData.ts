@@ -197,7 +197,7 @@ export function useAirQualityData(): UseAirQualityDataReturn {
         })
         .catch(() => loadData(false));
     } else {
-      loadData(false);
+      void Promise.resolve().then(() => loadData(false));
     }
 
     const intervalId = setInterval(() => {

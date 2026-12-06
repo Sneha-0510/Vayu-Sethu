@@ -2,25 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, X, RotateCcw, Sparkles, Compass } from 'lucide-react';
 import { VayuAvatar, type VayuMood } from '../ai/VayuAvatar';
 import type { DashboardTab } from '../layout/Sidebar';
-
-const TOUR_STORAGE_KEY = 'vayu_sethu_tour_done_v1';
-
-export function hasCompletedVayuTour(): boolean {
-  try {
-    return localStorage.getItem(TOUR_STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-export function markVayuTourCompleted(done = true): void {
-  try {
-    if (done) localStorage.setItem(TOUR_STORAGE_KEY, 'true');
-    else localStorage.removeItem(TOUR_STORAGE_KEY);
-  } catch {
-    // Ignore storage errors
-  }
-}
+import { markVayuTourCompleted } from '../../utils/vayuTour';
 
 interface TourStep {
   id: string;
@@ -175,11 +157,16 @@ export const VayuGuideTour: React.FC<VayuGuideTourProps> = ({
     };
   }, [isOpen, stepIdx, currentStep.tabToShow, onNavigateTab, measureTarget]);
 
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
     if (!isOpen) {
       setStepIdx(0);
-      return;
     }
+  }
+
+  useEffect(() => {
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         markVayuTourCompleted(false);

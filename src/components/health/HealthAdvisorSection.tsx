@@ -3,7 +3,6 @@ import {
   MapPin,
   Clock,
   Umbrella,
-  ShieldCheck,
   Droplet,
   Sun,
   Wind,
@@ -14,9 +13,6 @@ import {
   Compass,
   ChevronDown,
   ChevronUp,
-  X,
-  CheckSquare,
-  Square,
   Search,
   Sliders,
   CheckCircle2,
@@ -31,6 +27,10 @@ import {
   ArrowUp,
   ArrowDown,
   RefreshCw,
+  Check,
+  Minus,
+  RotateCcw,
+  ClipboardCheck,
 } from 'lucide-react';
 import type { LiveAirQualityState, HourlyForecastItem } from '../../types/openMeteo';
 import type { TelemetryContext } from '../../services/geminiService';
@@ -71,20 +71,51 @@ type PlannedActivity =
 
 type TimePreset = 'now' | 'morning' | 'afternoon' | 'evening' | 'night' | 'custom';
 
-interface PrecautionItem {
+type ChecklistAnswer = 'ready' | 'remind' | 'skip';
+
+interface ChecklistQuestionOption {
+  value: ChecklistAnswer;
+  label: string;
+}
+
+interface OutingQuestionItem {
   id: string;
-  alertType: keyof AlertPreferences;
-  title: string;
-  shortAction: string;
-  whyAdvice: string;
-  severity: 'low' | 'moderate' | 'take-care';
-  checklistLabel: string;
+  question: string;
+  hint: string;
+  alertLabel: string;
+  kind: 'advisory' | 'personal';
   icon: React.FC<{ className?: string }>;
+  options: ChecklistQuestionOption[];
+  feedback: Record<ChecklistAnswer, string>;
 }
 
 interface PersonalChecklistItem {
   id: string;
   label: string;
+}
+
+const QUICK_ADD_SUGGESTIONS: Array<{
+  label: string;
+  matchKeywords: string[];
+}> = [
+  { label: 'Water bottle', matchKeywords: ['water'] },
+  { label: 'Sunscreen', matchKeywords: ['sunscreen', 'uv'] },
+  { label: 'Umbrella', matchKeywords: ['umbrella', 'rain'] },
+  { label: 'Mask', matchKeywords: ['mask'] },
+  { label: 'Inhaler / meds', matchKeywords: ['inhaler', 'med'] },
+  { label: 'Keys & phone', matchKeywords: ['key', 'phone'] },
+];
+
+function formatPersonalAsQuestion(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.endsWith('?')) return trimmed;
+  const lower = trimmed.toLowerCase();
+  if (lower.includes('water bottle')) return 'Did you take your water bottle?';
+  if (lower.includes('sunscreen')) return 'Did you apply sunscreen?';
+  if (lower.includes('umbrella')) return 'Is an umbrella in your bag?';
+  if (lower.includes('mask')) return 'Do you have your mask ready?';
+  return `Did you remember ${trimmed}?`;
 }
 
 const ACTIVITY_OPTIONS: Array<{
@@ -101,115 +132,6 @@ const ACTIVITY_OPTIONS: Array<{
   { id: 'outdoor', label: 'Outdoor activities', icon: Sun },
   { id: 'custom', label: 'Custom activity', icon: Edit2 },
 ];
-
-const PrecautionIllustration: React.FC<{
-  alertType: keyof AlertPreferences;
-  severity: PrecautionItem['severity'];
-}> = ({ alertType, severity }) => {
-  if (alertType === 'rain') {
-    return (
-      <div className="w-14 h-14 rounded-2xl overflow-hidden flex-shrink-0 shadow-sm border border-[#074475]/20 bg-[#054A82] flex items-center justify-center">
-        <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
-          <rect width="64" height="64" rx="14" fill="#054A82" />
-          {/* Yellow umbrella top-left */}
-          <path d="M10 22 C10 13, 28 13, 28 22 Z" fill="#FACC15" />
-          <path d="M19 14 L19 30 C19 32.5, 16 32.5, 16 30" stroke="#FDE047" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-          {/* Yellow rain jacket */}
-          <path d="M35 16 C35 12, 47 12, 47 16 L54 27 L49 30 L47 24 L47 40 L35 40 L35 24 L33 30 L28 27 Z" fill="#FACC15" />
-          <path d="M37 15 Q41 11 45 15" fill="#FDE047" />
-          <line x1="41" y1="20" x2="41" y2="40" stroke="#CA8A04" strokeWidth="1.3" />
-          {/* Closed umbrella & yellow boot */}
-          <path d="M16 34 L21 49 L14 49 Z" fill="#EAB308" />
-          <path d="M18 33 L18 52 C18 54, 15.5 54, 15.5 52" stroke="#FDE047" strokeWidth="1.5" fill="none" />
-          <path d="M29 41 L35 41 L35 50 L41 50 L41 54 L29 54 Z" fill="#FACC15" />
-          {/* Raindrops */}
-          <circle cx="51" cy="44" r="1.4" fill="#E0F2FE" />
-          <circle cx="48" cy="49" r="1.4" fill="#E0F2FE" />
-          <circle cx="54" cy="49" r="1.4" fill="#E0F2FE" />
-          <circle cx="51" cy="54" r="1.4" fill="#E0F2FE" />
-        </svg>
-      </div>
-    );
-  }
-
-  if (alertType === 'pollution') {
-    const gradId = `smogGrad-${severity}`;
-    return (
-      <div className="w-14 h-14 rounded-2xl overflow-hidden flex-shrink-0 shadow-sm border border-slate-500/30 bg-gradient-to-b from-[#94A3B8] to-[#525866] flex items-center justify-center">
-        <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={severity === 'take-care' ? '#7F8A96' : '#94A3B8'} />
-              <stop offset="100%" stopColor="#47505B" />
-            </linearGradient>
-          </defs>
-          <rect width="64" height="64" rx="14" fill={`url(#${gradId})`} />
-          <rect x="0" y="50" width="64" height="14" fill="#3B424D" />
-          {/* Runner with protective mask */}
-          <circle cx="34" cy="15" r="4.5" fill="#E2C3A8" />
-          <path d="M31 12 Q35 10 38 14 Q36 11 32 11 Z" fill="#334155" />
-          {/* Mask over lower face */}
-          <rect x="34" y="15.5" width="4.5" height="3" rx="1.2" fill="#F8FAFC" />
-          {/* Torso + running arms/legs */}
-          <path d="M30 22 L37 22 L35 35 L29 34 Z" fill="#334E68" />
-          <path d="M36 24 L43 27 L45 23" stroke="#E2C3A8" strokeWidth="2.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M30 24 L25 30 L28 33" stroke="#E2C3A8" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M34 34 L39 42 L38 50" stroke="#E2C3A8" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M30 34 L25 43 L19 47" stroke="#E2C3A8" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M29 33 L35 34 L35 38 L28 37 Z" fill="#1E293B" />
-        </svg>
-      </div>
-    );
-  }
-
-  if (alertType === 'heat') {
-    return (
-      <div className="w-14 h-14 rounded-2xl overflow-hidden flex-shrink-0 shadow-sm border border-amber-300/60 bg-gradient-to-br from-[#FDBA74] to-[#EA580C] flex items-center justify-center">
-        <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
-          <rect width="64" height="64" rx="14" fill="#EA580C" />
-          <circle cx="48" cy="16" r="9" fill="#FDE047" opacity="0.9" />
-          {/* Insulated water flask */}
-          <rect x="20" y="20" width="16" height="30" rx="5" fill="#F8FAFC" />
-          <rect x="24" y="14" width="8" height="6" rx="2" fill="#0F4C5C" />
-          <path d="M24 34 Q28 29 32 34 Q32 39 28 39 Q24 39 24 34 Z" fill="#38BDF8" />
-        </svg>
-      </div>
-    );
-  }
-
-  if (alertType === 'uv') {
-    return (
-      <div className="w-14 h-14 rounded-2xl overflow-hidden flex-shrink-0 shadow-sm border border-amber-200 bg-gradient-to-b from-[#0EA5E9] to-[#0284C7] flex items-center justify-center">
-        <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
-          <rect width="64" height="64" rx="14" fill="#0284C7" />
-          <circle cx="32" cy="28" r="11" fill="#FDE047" />
-          <g stroke="#FEF08A" strokeWidth="2.4" strokeLinecap="round">
-            <line x1="32" y1="10" x2="32" y2="14" />
-            <line x1="32" y1="42" x2="32" y2="46" />
-            <line x1="14" y1="28" x2="18" y2="28" />
-            <line x1="46" y1="28" x2="50" y2="28" />
-            <line x1="19" y1="15" x2="22" y2="18" />
-            <line x1="42" y1="38" x2="45" y2="41" />
-            <line x1="45" y1="15" x2="42" y2="18" />
-            <line x1="22" y1="38" x2="19" y2="41" />
-          </g>
-          <path d="M16 49 Q32 42 48 49" stroke="#E0F2FE" strokeWidth="3" fill="none" strokeLinecap="round" />
-        </svg>
-      </div>
-    );
-  }
-
-  return (
-    <div className="w-14 h-14 rounded-2xl overflow-hidden flex-shrink-0 shadow-sm border border-teal-atmospheric/30 bg-[#1B4958] flex items-center justify-center">
-      <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#1B4958" />
-        <path d="M22 18 L42 18 L48 28 L43 32 L41 26 L41 48 L23 48 L23 26 L21 32 L16 28 Z" fill="#99CDD8" />
-        <line x1="32" y1="18" x2="32" y2="48" stroke="#0F3A47" strokeWidth="1.6" />
-        <path d="M12 16 Q22 13 30 16" stroke="#E0F2FE" strokeWidth="2" fill="none" strokeLinecap="round" />
-      </svg>
-    </div>
-  );
-};
 
 function findForecastStepForDateTime(
   hourly: HourlyForecastItem[],
@@ -275,12 +197,10 @@ export const HealthAdvisorSection: React.FC<HealthAdvisorSectionProps> = ({
     Array<{ name: string; fullName: string; coordinates: [number, number] }>
   >([]);
 
-  // Expandable explanations, technical drawer & preferences
+  // Expandable explanations, technical drawer & interactive checklist answers
   const [showWhyVerdict, setShowWhyVerdict] = useState(false);
   const [showRawPollutants, setShowRawPollutants] = useState(false);
-  const [expandedWhyIds, setExpandedWhyIds] = useState<Record<string, boolean>>({});
-  const [dismissedIds, setDismissedIds] = useState<Record<string, boolean>>({});
-  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+  const [checklistAnswers, setChecklistAnswers] = useState<Record<string, ChecklistAnswer>>({});
   const [showAlertPrefs, setShowAlertPrefs] = useState(false);
 
   // Personal items added right inside Health Advisory checklist
@@ -675,123 +595,242 @@ export const HealthAdvisorSection: React.FC<HealthAdvisorSectionProps> = ({
     cold: true,
   };
 
-  // Build strict data-backed precautions & checklist (no redundant walls of text)
-  const recommendations: PrecautionItem[] = [];
-
-  if (!isForecastMissing && alertPrefs.pollution && ((currentAqi != null && currentAqi > 100) || (currentPm25 != null && currentPm25 > 45))) {
-    const isHigh = (currentAqi ?? 0) > 150 || (currentPm25 ?? 0) > 65;
-    recommendations.push({
-      id: 'rec-mask',
-      alertType: 'pollution',
-      title: isHigh ? 'Wear a well-fitting N95/FFP2 mask' : 'Carry a particulate mask for traffic stretches',
-      shortAction: isRoadExposure
-        ? 'Wear a snug mask along main roads and signals.'
-        : 'Keep a mask handy if walking beside busy traffic.',
-      whyAdvice: `AQI is ${currentAqi} (${aqiCategoryLabel}) with PM2.5 ~${currentPm25 ?? 'N/A'} µg/m³.`,
-      severity: isHigh ? 'take-care' : 'moderate',
-      checklistLabel: isHigh ? 'Well-fitting mask (N95 / FFP2)' : 'Carry a particulate mask',
-      icon: Wind,
-    });
-  }
-
-  if (!isForecastMissing && alertPrefs.pollution && currentO3 != null && currentO3 > 100 && isHighIntensity) {
-    recommendations.push({
-      id: 'rec-ozone',
-      alertType: 'pollution',
-      title: 'Lower exercise intensity or shift timing',
-      shortAction: 'Peak afternoon ozone can irritate airways during fast breathing.',
-      whyAdvice: `Ozone measures ${Math.round(currentO3)} µg/m³ around ${resolvedHourAndLabel.display}.`,
-      severity: currentO3 > 168 ? 'take-care' : 'moderate',
-      checklistLabel: 'Shorter, easier-paced session or indoor option',
-      icon: Sparkles,
-    });
-  }
-
-  if (!isForecastMissing && alertPrefs.rain && (currentPrecip > 0.2 || currentPrecipProb >= 35)) {
-    recommendations.push({
-      id: 'rec-umbrella',
-      alertType: 'rain',
-      title: 'Carry an umbrella or waterproof layer',
-      shortAction: `Plan for showers (${currentPrecipProb}% probability) around ${resolvedHourAndLabel.display}.`,
-      whyAdvice: `Weather forecast indicates ${weatherDesc || 'rain showers'} at ${effectiveLocationLabel}.`,
-      severity: 'moderate',
-      checklistLabel: 'Umbrella or rain jacket',
-      icon: Umbrella,
-    });
-  }
+  // Build interactive condition-aware outing questions
+  const dynamicChecklistItems: OutingQuestionItem[] = [];
 
   if (!isForecastMissing && alertPrefs.heat && ((currentTemp != null && currentTemp >= 28) || isHighIntensity)) {
-    recommendations.push({
+    dynamicChecklistItems.push({
       id: 'rec-water',
-      alertType: 'heat',
-      title: 'Carry drinking water',
-      shortAction:
+      question: 'Did you take your water bottle?',
+      hint:
         currentTemp != null && currentTemp >= 29
           ? `Warm air (${Math.round(currentTemp)}°C) makes steady hydration essential.`
           : `Stay hydrated throughout your ${activityLabel.toLowerCase()}.`,
-      whyAdvice:
-        currentTemp != null
-          ? `Projected temperature is ${Math.round(currentTemp)}°C.`
-          : 'Routine hydration support for outdoor movement.',
-      severity: currentTemp != null && currentTemp >= 33 ? 'take-care' : 'low',
-      checklistLabel: 'Carry water bottle',
+      alertLabel: 'Carry water bottle',
+      kind: 'advisory',
       icon: Droplet,
+      options: [
+        { value: 'ready', label: 'Yes, packed' },
+        { value: 'remind', label: 'Need to fill it' },
+        { value: 'skip', label: 'Not needed' },
+      ],
+      feedback: {
+        ready: 'Great — staying hydrated keeps your energy steady.',
+        remind: 'Marked to grab before you head out.',
+        skip: 'Skipped for this outing.',
+      },
     });
   }
 
   if (!isForecastMissing && alertPrefs.uv && currentUv != null && currentUv >= 5) {
-    recommendations.push({
+    dynamicChecklistItems.push({
       id: 'rec-uv',
-      alertType: 'uv',
-      title: 'Sun & UV protection',
-      shortAction: 'Use sunscreen, a sun hat, or UV sunglasses in open sun.',
-      whyAdvice: `UV index reaches ${Math.round(currentUv)} at ${resolvedHourAndLabel.display}.`,
-      severity: 'moderate',
-      checklistLabel: 'Sunscreen & cap / sunglasses',
+      question: 'Did you apply sunscreen?',
+      hint: `UV index reaches ~${Math.round(currentUv)} around ${resolvedHourAndLabel.display} — pair with a cap or sunglasses.`,
+      alertLabel: 'Sunscreen & cap / sunglasses',
+      kind: 'advisory',
       icon: Sun,
+      options: [
+        { value: 'ready', label: 'Yes, applied' },
+        { value: 'remind', label: 'Will apply now' },
+        { value: 'skip', label: 'Not needed' },
+      ],
+      feedback: {
+        ready: 'Nice — your skin is protected from direct sun.',
+        remind: 'Remember to apply SPF before stepping outside.',
+        skip: 'Skipped for this outing.',
+      },
+    });
+  }
+
+  if (!isForecastMissing && alertPrefs.rain && (currentPrecip > 0.2 || currentPrecipProb >= 35)) {
+    dynamicChecklistItems.push({
+      id: 'rec-umbrella',
+      question: 'Is an umbrella in your bag?',
+      hint: `${currentPrecipProb}% rain probability (${weatherDesc || 'showers'}) around ${resolvedHourAndLabel.display}.`,
+      alertLabel: 'Umbrella or rain jacket',
+      kind: 'advisory',
+      icon: Umbrella,
+      options: [
+        { value: 'ready', label: 'Yes, in my bag' },
+        { value: 'remind', label: 'Need to pack it' },
+        { value: 'skip', label: 'Not needed' },
+      ],
+      feedback: {
+        ready: 'You are covered if showers start.',
+        remind: 'Marked to pack before heading out.',
+        skip: 'Skipped for this outing.',
+      },
+    });
+  }
+
+  if (!isForecastMissing && alertPrefs.pollution && ((currentAqi != null && currentAqi > 100) || (currentPm25 != null && currentPm25 > 45))) {
+    const isHigh = (currentAqi ?? 0) > 150 || (currentPm25 ?? 0) > 65;
+    dynamicChecklistItems.push({
+      id: 'rec-mask',
+      question: isHigh
+        ? 'Do you have a well-fitting N95/FFP2 mask ready?'
+        : 'Are you carrying a mask for traffic stretches?',
+      hint: isRoadExposure
+        ? `AQI ${currentAqi} (${aqiCategoryLabel}) • PM2.5 ~${currentPm25 ?? 'N/A'} µg/m³ along main roads.`
+        : `AQI ${currentAqi} (${aqiCategoryLabel}) — handy near busy junctions.`,
+      alertLabel: isHigh ? 'Well-fitting mask (N95 / FFP2)' : 'Carry a particulate mask',
+      kind: 'advisory',
+      icon: Wind,
+      options: [
+        { value: 'ready', label: 'Yes, ready' },
+        { value: 'remind', label: 'Need to grab one' },
+        { value: 'skip', label: 'Not needed' },
+      ],
+      feedback: {
+        ready: 'Smart — your breathing protection is ready.',
+        remind: 'Marked to keep handy before you leave.',
+        skip: 'Skipped for this outing.',
+      },
+    });
+  }
+
+  if (!isForecastMissing && alertPrefs.pollution && currentO3 != null && currentO3 > 100 && isHighIntensity) {
+    dynamicChecklistItems.push({
+      id: 'rec-ozone',
+      question: 'Planning an easier-paced session or indoor backup?',
+      hint: `Peak ozone (~${Math.round(currentO3)} µg/m³) around ${resolvedHourAndLabel.display} can irritate airways during fast breathing.`,
+      alertLabel: 'Shorter, easier-paced session or indoor option',
+      kind: 'advisory',
+      icon: Sparkles,
+      options: [
+        { value: 'ready', label: 'Yes, easy pace' },
+        { value: 'remind', label: 'Remind me to pace' },
+        { value: 'skip', label: 'Not needed' },
+      ],
+      feedback: {
+        ready: 'Great call — gentler breathing reduces ozone intake.',
+        remind: 'We will keep pacing on your outing reminder.',
+        skip: 'Skipped for this outing.',
+      },
     });
   }
 
   if (!isForecastMissing && alertPrefs.cold && currentTemp != null && currentTemp <= 19) {
-    recommendations.push({
+    dynamicChecklistItems.push({
       id: 'rec-jacket',
-      alertType: 'cold',
-      title: 'Carry a light windbreaker',
-      shortAction: 'Cool breeze expected—add a breathable outer layer.',
-      whyAdvice: `Temperature is around ${Math.round(currentTemp)}°C.`,
-      severity: 'low',
-      checklistLabel: 'Light jacket / windbreaker',
+      question: 'Did you grab a light jacket or windbreaker?',
+      hint: `Cool breeze expected (~${Math.round(currentTemp)}°C) at ${effectiveLocationLabel}.`,
+      alertLabel: 'Light jacket / windbreaker',
+      kind: 'advisory',
       icon: Wind,
+      options: [
+        { value: 'ready', label: 'Yes, got it' },
+        { value: 'remind', label: 'Need to grab it' },
+        { value: 'skip', label: 'Not needed' },
+      ],
+      feedback: {
+        ready: 'Cozy and prepared for the cool breeze.',
+        remind: 'Marked to grab an extra layer.',
+        skip: 'Skipped for this outing.',
+      },
     });
   }
 
-  const visibleRecommendations = recommendations.filter((r) => !dismissedIds[r.id]);
+  if (activity === 'cycling') {
+    dynamicChecklistItems.push({
+      id: 'act-helmet',
+      question: 'Are your helmet and front/rear lights ready?',
+      hint: 'Essential visibility and safety gear for your cycling route.',
+      alertLabel: 'Helmet & front/rear lights',
+      kind: 'advisory',
+      icon: Bike,
+      options: [
+        { value: 'ready', label: 'Yes, all set' },
+        { value: 'remind', label: 'Need to check' },
+        { value: 'skip', label: 'Not needed' },
+      ],
+      feedback: {
+        ready: 'All geared up for a safe ride.',
+        remind: 'Remember to inspect your helmet & lights first.',
+        skip: 'Skipped for this outing.',
+      },
+    });
+  }
 
-  // Combined dynamic + activity + personal checklist
-  const dynamicChecklistItems: Array<{ id: string; label: string; kind: 'advisory' | 'personal' }> = [
-    ...visibleRecommendations.map((r) => ({
-      id: r.id,
-      label: r.checklistLabel,
-      kind: 'advisory' as const,
-    })),
-    ...(activity === 'cycling'
-      ? [{ id: 'act-helmet', label: 'Helmet & front/rear lights', kind: 'advisory' as const }]
-      : []),
-    ...(activity === 'walking' || activity === 'jogging' || activity === 'running'
-      ? [{ id: 'act-shoes', label: 'Comfortable athletic footwear', kind: 'advisory' as const }]
-      : []),
-    ...personalItems.map((p) => ({
+  if (activity === 'walking' || activity === 'jogging' || activity === 'running') {
+    dynamicChecklistItems.push({
+      id: 'act-shoes',
+      question: 'Are you wearing comfortable athletic shoes?',
+      hint: `Good cushioning keeps your ${activityLabel.toLowerCase()} comfortable.`,
+      alertLabel: 'Comfortable athletic footwear',
+      kind: 'advisory',
+      icon: Footprints,
+      options: [
+        { value: 'ready', label: 'Yes, laced up' },
+        { value: 'remind', label: 'Changing soon' },
+        { value: 'skip', label: 'Not needed' },
+      ],
+      feedback: {
+        ready: 'Ready to step out comfortably.',
+        remind: 'Marked to switch footwear before leaving.',
+        skip: 'Skipped for this outing.',
+      },
+    });
+  }
+
+  for (const p of personalItems) {
+    dynamicChecklistItems.push({
       id: p.id,
-      label: p.label,
-      kind: 'personal' as const,
-    })),
-  ];
+      question: formatPersonalAsQuestion(p.label),
+      hint: 'Your personal outing check-in',
+      alertLabel: p.label,
+      kind: 'personal',
+      icon: ClipboardCheck,
+      options: [
+        { value: 'ready', label: 'Yes, got it' },
+        { value: 'remind', label: 'Remind me' },
+        { value: 'skip', label: 'Not needed' },
+      ],
+      feedback: {
+        ready: 'All set with this item.',
+        remind: 'Added to your pre-outing reminders.',
+        skip: 'Skipped for this outing.',
+      },
+    });
+  }
 
-  const handleAddPersonalChecklist = () => {
-    const trimmed = newPersonalText.trim();
+  const answeredCount = dynamicChecklistItems.filter((item) => Boolean(checklistAnswers[item.id])).length;
+  const readyCount = dynamicChecklistItems.filter((item) => checklistAnswers[item.id] === 'ready').length;
+  const remindCount = dynamicChecklistItems.filter((item) => checklistAnswers[item.id] === 'remind').length;
+  const skipCount = dynamicChecklistItems.filter((item) => checklistAnswers[item.id] === 'skip').length;
+  const progressPercent =
+    dynamicChecklistItems.length > 0
+      ? Math.round((answeredCount / dynamicChecklistItems.length) * 100)
+      : 0;
+  const allQuestionsAnswered =
+    dynamicChecklistItems.length > 0 && answeredCount === dynamicChecklistItems.length;
+
+  const availableQuickAdds = QUICK_ADD_SUGGESTIONS.filter((sug) => {
+    const combinedText = dynamicChecklistItems
+      .map((i) => `${i.question} ${i.alertLabel}`.toLowerCase())
+      .join(' ');
+    return !sug.matchKeywords.some((kw) => combinedText.includes(kw));
+  });
+
+  const handleSelectChecklistAnswer = (id: string, value: ChecklistAnswer) => {
+    setChecklistAnswers((prev) => {
+      if (prev[id] === value) {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      }
+      return { ...prev, [id]: value };
+    });
+  };
+
+  const handleAddPersonalChecklist = (presetText?: string) => {
+    const trimmed = (presetText ?? newPersonalText).trim();
     if (!trimmed) return;
-    setPersonalItems((prev) => [...prev, { id: `pers-${Date.now()}`, label: trimmed }]);
-    setNewPersonalText('');
+    setPersonalItems((prev) => [...prev, { id: `pers-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, label: trimmed }]);
+    if (!presetText) {
+      setNewPersonalText('');
+    }
   };
 
   const handleMovePersonalItem = (id: string, dir: -1 | 1) => {
@@ -903,14 +942,11 @@ export const HealthAdvisorSection: React.FC<HealthAdvisorSectionProps> = ({
   }, [handleEvaluateBestTime]);
 
   const buildChecklistTransferItems = () => {
-    const anyChecked = dynamicChecklistItems.some((item) => checkedItems[item.id]);
-    return (
-      anyChecked
-        ? dynamicChecklistItems.filter((item) => checkedItems[item.id])
-        : dynamicChecklistItems
-    ).map((item) => ({
-      text: item.label,
-      checked: false,
+    const nonSkipped = dynamicChecklistItems.filter((item) => checklistAnswers[item.id] !== 'skip');
+    const sourceItems = nonSkipped.length > 0 ? nonSkipped : dynamicChecklistItems;
+    return sourceItems.map((item) => ({
+      text: item.alertLabel,
+      checked: checklistAnswers[item.id] === 'ready',
       source: item.kind === 'personal' ? ('personal' as const) : ('ai' as const),
     }));
   };
@@ -968,7 +1004,7 @@ export const HealthAdvisorSection: React.FC<HealthAdvisorSectionProps> = ({
     <div className="space-y-6 max-w-5xl mx-auto pb-8">
       <VayuContextHint
         hintId="health-advisory-guide"
-        title="How Health Advisory helps you plan safely"
+        title="How Health Advisor helps you plan safely"
         message="Pick an activity, place, and time to get plain-English suitability, visual precautions, Best Time comparisons, and a ready checklist."
         learnMorePrompt={`What do an AQI of ${currentAqi ?? 'moderate'} and ${dominantPollutant} mean for ${activityLabel.toLowerCase()}?`}
         onAskVayu={onOpenVayuChat}
@@ -1481,109 +1517,30 @@ export const HealthAdvisorSection: React.FC<HealthAdvisorSectionProps> = ({
         )}
       </section>
 
-      {/* 3. PRECAUTIONS + INTERACTIVE PERSONAL CHECKLIST WITH SMART ALERT CONVERSION */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Visual Condition-Backed Precautions */}
-        <div className="lg:col-span-6 space-y-3">
-          <h3 className="text-base sm:text-lg font-bold font-serif text-teal-deep">
-            Condition-Backed Precautions
-          </h3>
-
-          {visibleRecommendations.length === 0 ? (
-            <div className="p-6 rounded-3xl bg-white border border-teal-blueGrey/40 shadow-nature-sm flex items-start gap-4">
-              <div className="w-11 h-11 rounded-2xl bg-teal-mist text-teal-deep flex items-center justify-center flex-shrink-0">
-                {loadingLocation ? (
-                  <RefreshCw className="w-5 h-5 animate-spin" />
-                ) : (
-                  <ShieldCheck className="w-6 h-6" />
-                )}
-              </div>
-              <div className="space-y-1">
-                <h4 className="font-bold text-base text-teal-deep">
-                  {loadingLocation
-                    ? `Updating forecast for ${effectiveLocationLabel}...`
-                    : isForecastMissing
-                    ? 'Cannot assess precautions without forecast'
-                    : 'No extra weather or air gear triggered'}
-                </h4>
-                <p className="text-xs sm:text-sm text-teal-storm leading-relaxed">
-                  {loadingLocation
-                    ? 'Retrieving hyperlocal CPCB and Open-Meteo conditions for this location.'
-                    : isForecastMissing
-                    ? 'Missing forecast readings are never treated as safe. Select a valid date/time within 48 hours.'
-                    : `No elevated particles, rain, extreme temperatures, or high UV alerts detected for ${effectiveLocationLabel} at ${resolvedHourAndLabel.display}.`}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {visibleRecommendations.map((rec) => {
-                const isExpanded = Boolean(expandedWhyIds[rec.id]);
-                return (
-                  <div
-                    key={rec.id}
-                    className="p-4 sm:p-5 rounded-3xl bg-white border border-teal-blueGrey/40 shadow-nature-sm space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3.5">
-                        <PrecautionIllustration alertType={rec.alertType} severity={rec.severity} />
-                        <div>
-                          <h4 className="text-sm sm:text-base font-bold text-teal-deep">
-                            {rec.title}
-                          </h4>
-                          <p className="text-xs sm:text-sm text-teal-storm mt-0.5 leading-relaxed">
-                            {rec.shortAction}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDismissedIds((prev) => ({ ...prev, [rec.id]: true }))
-                        }
-                        aria-label="Dismiss precaution"
-                        className="p-1 text-teal-storm hover:text-teal-deep"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-teal-mist text-xs">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedWhyIds((prev) => ({ ...prev, [rec.id]: !isExpanded }))
-                        }
-                        className="font-semibold text-teal-deep hover:underline inline-flex items-center gap-1"
-                      >
-                        {isExpanded ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        )}
-                        <span>Why?</span>
-                      </button>
-                    </div>
-
-                    {isExpanded && (
-                      <div className="p-3 rounded-2xl bg-teal-cloudWhite border border-teal-mist text-xs text-teal-deep">
-                        {rec.whyAdvice}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Right: Personalized Checklist + Add/Edit/Remove + Convert to Smart Alert */}
-        <div className="lg:col-span-6 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+      {/* 3. HORIZONTAL INTERACTIVE OUTING CHECKLIST WITH SMART ALERT CONVERSION */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
             <h3 className="text-base sm:text-lg font-bold font-serif text-teal-deep">
               Your Outing Checklist
             </h3>
+            <p className="text-xs text-teal-storm mt-0.5">
+              Quick pre-outing questions tailored for <strong>{activityLabel}</strong> at{' '}
+              <strong>{effectiveLocationLabel}</strong> ({resolvedHourAndLabel.display})
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {answeredCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setChecklistAnswers({})}
+                className="px-3 py-2 rounded-xl bg-teal-cloudWhite border border-teal-blueGrey/60 text-teal-storm hover:text-teal-deep hover:border-teal-atmospheric text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            )}
             {onConvertChecklistToAlert && (
               <button
                 type="button"
@@ -1595,86 +1552,179 @@ export const HealthAdvisorSection: React.FC<HealthAdvisorSectionProps> = ({
               </button>
             )}
           </div>
+        </div>
 
-          <div className="p-5 rounded-3xl bg-white border border-teal-blueGrey/40 shadow-nature-sm space-y-3">
-            <p className="text-xs text-teal-storm">
-              Tailored for <strong>{activityLabel}</strong> at{' '}
-              <strong>{effectiveLocationLabel}</strong> ({resolvedHourAndLabel.display}):
-            </p>
+        <div className="p-5 sm:p-6 rounded-3xl bg-white border border-teal-blueGrey/40 shadow-nature-sm space-y-5">
+          {/* Interactive Readiness Summary & Progress Bar */}
+          {dynamicChecklistItems.length > 0 && (
+            <div className="p-4 rounded-2xl bg-teal-cloudWhite/90 border border-teal-mist space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-teal-deep">
+                  {allQuestionsAnswered && remindCount === 0 ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  ) : (
+                    <Sparkles className="w-4 h-4 text-teal-ocean flex-shrink-0" />
+                  )}
+                  <span>
+                    {answeredCount === 0
+                      ? 'Tap an option for each question below to check your readiness.'
+                      : allQuestionsAnswered && remindCount === 0
+                      ? `All set for your ${activityLabel.toLowerCase()}! Have a great outing.`
+                      : remindCount > 0
+                      ? `${remindCount} ${remindCount === 1 ? 'item' : 'items'} still to grab — convert to a Smart Alert so you won't forget.`
+                      : `${answeredCount} of ${dynamicChecklistItems.length} questions answered — almost ready!`}
+                  </span>
+                </div>
 
-            <div className="space-y-2">
-              {dynamicChecklistItems.length === 0 ? (
-                <p className="text-xs text-teal-storm italic py-2">
-                  Add any personal items you want to bring below.
-                </p>
-              ) : (
-                dynamicChecklistItems.map((item) => {
-                  const isChecked = Boolean(checkedItems[item.id]);
-                  const isEditing = editingPersonalId === item.id;
-                  return (
-                    <div
-                      key={item.id}
-                      className={`p-3 rounded-2xl border flex items-center justify-between gap-2 transition-colors ${
-                        isChecked
-                          ? 'bg-teal-cloudWhite border-teal-mist text-teal-storm'
-                          : 'bg-white border-teal-blueGrey/40 text-teal-deep'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCheckedItems((prev) => ({ ...prev, [item.id]: !isChecked }))
-                          }
-                          className="flex-shrink-0 text-teal-deep"
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-white border border-teal-blueGrey/50 text-teal-deep">
+                    {answeredCount}/{dynamicChecklistItems.length} answered
+                  </span>
+                  {readyCount > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">
+                      {readyCount} Ready
+                    </span>
+                  )}
+                  {remindCount > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800">
+                      {remindCount} To do
+                    </span>
+                  )}
+                  {skipCount > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-teal-mist border border-teal-blueGrey/40 text-teal-storm">
+                      {skipCount} Skipped
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="w-full h-2 rounded-full bg-teal-mist overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    allQuestionsAnswered && remindCount === 0
+                      ? 'bg-emerald-600'
+                      : remindCount > 0
+                      ? 'bg-amber-500'
+                      : 'bg-teal-deep'
+                  }`}
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Horizontal Responsive Grid of Interactive Question Cards */}
+          {dynamicChecklistItems.length === 0 ? (
+            <div className="p-6 rounded-2xl bg-teal-cloudWhite border border-teal-mist text-center space-y-1">
+              <p className="text-sm font-semibold text-teal-deep">
+                No weather or air-gear questions triggered for this window.
+              </p>
+              <p className="text-xs text-teal-storm">
+                Use the quick suggestions or add your own outing question below.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {dynamicChecklistItems.map((item, idx) => {
+                const answer = checklistAnswers[item.id];
+                const isEditing = editingPersonalId === item.id;
+                const Icon = item.icon;
+
+                const cardTheme =
+                  answer === 'ready'
+                    ? 'bg-emerald-50/60 border-emerald-300/80 shadow-sm'
+                    : answer === 'remind'
+                    ? 'bg-amber-50/65 border-amber-300/80 shadow-sm'
+                    : answer === 'skip'
+                    ? 'bg-teal-mist/45 border-teal-blueGrey/40'
+                    : 'bg-teal-cloudWhite/50 border-teal-blueGrey/50 hover:border-teal-atmospheric/70';
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3.5 ${cardTheme}`}
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 border transition-colors ${
+                            answer === 'ready'
+                              ? 'bg-emerald-100 border-emerald-200 text-emerald-800'
+                              : answer === 'remind'
+                              ? 'bg-amber-100 border-amber-200 text-amber-800'
+                              : answer === 'skip'
+                              ? 'bg-white border-teal-blueGrey/40 text-teal-storm'
+                              : 'bg-white border-teal-blueGrey/50 text-teal-deep'
+                          }`}
                         >
-                          {isChecked ? (
-                            <CheckSquare className="w-4 h-4" />
-                          ) : (
-                            <Square className="w-4 h-4 text-teal-atmospheric" />
-                          )}
-                        </button>
+                          <Icon className="w-4 h-4" />
+                        </div>
 
-                        {isEditing ? (
-                          <div className="flex items-center gap-1.5 flex-1">
-                            <input
-                              type="text"
-                              value={editingPersonalText}
-                              onChange={(e) => setEditingPersonalText(e.target.value)}
-                              className="flex-1 px-2 py-1 rounded-lg border border-teal-deep text-xs text-teal-deep"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (editingPersonalText.trim()) {
-                                  setPersonalItems((prev) =>
-                                    prev.map((p) =>
-                                      p.id === item.id
-                                        ? { ...p, label: editingPersonalText.trim() }
-                                        : p
-                                    )
-                                  );
-                                }
-                                setEditingPersonalId(null);
-                              }}
-                              className="px-2 py-1 rounded-lg bg-teal-deep text-white text-[11px] font-bold"
-                            >
-                              Save
-                            </button>
-                          </div>
-                        ) : (
-                          <span
-                            className={`text-xs sm:text-sm font-medium truncate ${
-                              isChecked ? 'line-through' : ''
-                            }`}
-                          >
-                            {item.label}
-                          </span>
-                        )}
+                        <div className="flex-1 min-w-0">
+                          {isEditing ? (
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={editingPersonalText}
+                                onChange={(e) => setEditingPersonalText(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    if (editingPersonalText.trim()) {
+                                      setPersonalItems((prev) =>
+                                        prev.map((p) =>
+                                          p.id === item.id
+                                            ? { ...p, label: editingPersonalText.trim() }
+                                            : p
+                                        )
+                                      );
+                                    }
+                                    setEditingPersonalId(null);
+                                  }
+                                }}
+                                className="flex-1 px-2.5 py-1 rounded-lg border border-teal-deep bg-white text-xs text-teal-deep"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (editingPersonalText.trim()) {
+                                    setPersonalItems((prev) =>
+                                      prev.map((p) =>
+                                        p.id === item.id
+                                          ? { ...p, label: editingPersonalText.trim() }
+                                          : p
+                                      )
+                                    );
+                                  }
+                                  setEditingPersonalId(null);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-teal-deep text-white text-[11px] font-bold"
+                              >
+                                Save
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <h4
+                                className={`text-sm font-bold leading-snug ${
+                                  answer === 'skip' ? 'text-teal-storm' : 'text-teal-deep'
+                                }`}
+                              >
+                                <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-teal-mist text-teal-deep text-[11px] font-mono font-bold mr-2 align-middle">
+                                  {idx + 1}
+                                </span>
+                                {item.question}
+                              </h4>
+                              <p className="text-xs text-teal-storm mt-1 leading-relaxed">
+                                {item.hint}
+                              </p>
+                            </>
+                          )}
+                        </div>
                       </div>
 
                       {item.kind === 'personal' && !isEditing && (
-                        <div className="flex items-center gap-1 flex-shrink-0">
+                        <div className="flex items-center gap-0.5 flex-shrink-0">
                           <button
                             type="button"
                             onClick={() => handleMovePersonalItem(item.id, -1)}
@@ -1697,33 +1747,111 @@ export const HealthAdvisorSection: React.FC<HealthAdvisorSectionProps> = ({
                             type="button"
                             onClick={() => {
                               setEditingPersonalId(item.id);
-                              setEditingPersonalText(item.label);
+                              setEditingPersonalText(item.alertLabel);
                             }}
                             className="p-1 text-teal-storm hover:text-teal-deep"
-                            title="Edit item"
+                            title="Edit question"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              setPersonalItems((prev) => prev.filter((p) => p.id !== item.id))
-                            }
+                            onClick={() => {
+                              setPersonalItems((prev) => prev.filter((p) => p.id !== item.id));
+                              setChecklistAnswers((prev) => {
+                                const next = { ...prev };
+                                delete next[item.id];
+                                return next;
+                              });
+                            }}
                             className="p-1 text-teal-storm hover:text-rose-600"
-                            title="Remove item"
+                            title="Remove question"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       )}
                     </div>
-                  );
-                })
-              )}
-            </div>
 
-            {/* Add custom personal item */}
-            <div className="flex gap-2 pt-2 border-t border-teal-mist">
+                    {/* Interactive Answer Options */}
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-2">
+                        {item.options.map((opt) => {
+                          const isSelected = answer === opt.value;
+                          const optionClasses =
+                            opt.value === 'ready'
+                              ? isSelected
+                                ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                                : 'bg-white text-teal-deep border-teal-blueGrey/60 hover:border-emerald-500 hover:bg-emerald-50/70'
+                              : opt.value === 'remind'
+                              ? isSelected
+                                ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                                : 'bg-white text-teal-deep border-teal-blueGrey/60 hover:border-amber-500 hover:bg-amber-50/70'
+                              : isSelected
+                              ? 'bg-teal-storm text-white border-teal-storm shadow-sm'
+                              : 'bg-white text-teal-storm border-teal-blueGrey/50 hover:border-teal-atmospheric hover:bg-teal-mist/60';
+
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              aria-pressed={isSelected}
+                              onClick={() => handleSelectChecklistAnswer(item.id, opt.value)}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all inline-flex items-center gap-1.5 touch-manipulation ${optionClasses}`}
+                            >
+                              {opt.value === 'ready' ? (
+                                <Check className="w-3.5 h-3.5" />
+                              ) : opt.value === 'remind' ? (
+                                <Clock className="w-3.5 h-3.5" />
+                              ) : (
+                                <Minus className="w-3.5 h-3.5" />
+                              )}
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {answer && (
+                        <p
+                          className={`text-[11px] font-medium ${
+                            answer === 'ready'
+                              ? 'text-emerald-800'
+                              : answer === 'remind'
+                              ? 'text-amber-800'
+                              : 'text-teal-storm'
+                          }`}
+                        >
+                          {item.feedback[answer]}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Quick-Add Suggestions + Custom Question Input */}
+          <div className="pt-4 border-t border-teal-mist space-y-3">
+            {availableQuickAdds.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold text-teal-storm">Quick add:</span>
+                {availableQuickAdds.map((sug) => (
+                  <button
+                    key={sug.label}
+                    type="button"
+                    onClick={() => handleAddPersonalChecklist(sug.label)}
+                    className="px-2.5 py-1 rounded-full bg-teal-cloudWhite border border-teal-blueGrey/60 text-[11px] font-semibold text-teal-deep hover:border-teal-deep hover:bg-teal-mist/60 inline-flex items-center gap-1 transition-colors"
+                  >
+                    <Plus className="w-3 h-3 text-teal-ocean" />
+                    <span>{sug.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={newPersonalText}
@@ -1734,21 +1862,21 @@ export const HealthAdvisorSection: React.FC<HealthAdvisorSectionProps> = ({
                     handleAddPersonalChecklist();
                   }
                 }}
-                placeholder="Add personal item (e.g. Inhaler, Keys)..."
-                className="flex-1 px-3 py-2 rounded-xl border border-teal-blueGrey/60 bg-teal-cloudWhite text-xs text-teal-deep"
+                placeholder="Add your own check-in question or item (e.g. Inhaler, Keys, Is umbrella in your bag?)..."
+                className="flex-1 px-3.5 py-2.5 rounded-xl border border-teal-blueGrey/60 bg-teal-cloudWhite text-xs sm:text-sm text-teal-deep focus:outline-none focus:ring-1 focus:ring-teal-deep"
               />
               <button
                 type="button"
-                onClick={handleAddPersonalChecklist}
-                className="px-3.5 py-2 rounded-xl bg-teal-deep text-white text-xs font-bold hover:bg-teal-ocean flex items-center gap-1"
+                onClick={() => handleAddPersonalChecklist()}
+                className="px-4 py-2.5 rounded-xl bg-teal-deep text-white text-xs font-bold hover:bg-teal-ocean inline-flex items-center justify-center gap-1.5 transition-colors flex-shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Add</span>
+                <span>Add Question</span>
               </button>
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

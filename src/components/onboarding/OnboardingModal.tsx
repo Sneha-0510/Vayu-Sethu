@@ -58,24 +58,22 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     preferences.interests
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<
+  const [rawSearchResults, setRawSearchResults] = useState<
     Array<{ name: string; fullName: string; coordinates: [number, number] }>
   >([]);
+  const searchResults = !isOpen || searchQuery.trim().length < 2 ? [] : rawSearchResults;
   const [notifStatus, setNotifStatus] = useState<NotificationPermission | 'unsupported'>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
 
   useEffect(() => {
     const q = searchQuery.trim();
-    if (!isOpen || q.length < 2) {
-      setSearchResults([]);
-      return;
-    }
+    if (!isOpen || q.length < 2) return;
     const timer = setTimeout(() => {
       fetch(`/api/routes/geocode?q=${encodeURIComponent(q)}`)
         .then((r) => (r.ok ? r.json() : []))
         .then((data) => {
-          if (Array.isArray(data)) setSearchResults(data.slice(0, 5));
+          if (Array.isArray(data)) setRawSearchResults(data.slice(0, 5));
         })
         .catch(() => {});
     }, 300);

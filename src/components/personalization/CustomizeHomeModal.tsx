@@ -69,7 +69,8 @@ export const CustomizeHomeModal: React.FC<CustomizeHomeModalProps> = ({
   const [newPlaceLabel, setNewPlaceLabel] = useState('');
   const [newPlaceTag, setNewPlaceTag] = useState<SavedPlace['tag']>('home');
   const [placeSearchQuery, setPlaceSearchQuery] = useState('');
-  const [placeResults, setPlaceResults] = useState<PlaceSearchResult[]>([]);
+  const [rawPlaceResults, setRawPlaceResults] = useState<PlaceSearchResult[]>([]);
+  const placeResults = placeSearchQuery.trim().length < 2 ? [] : rawPlaceResults;
   const [selectedSearchResult, setSelectedSearchResult] = useState<PlaceSearchResult | null>(null);
   const [searchingPlaces, setSearchingPlaces] = useState(false);
   const [editingPlaceId, setEditingPlaceId] = useState<string | null>(null);
@@ -77,17 +78,14 @@ export const CustomizeHomeModal: React.FC<CustomizeHomeModalProps> = ({
 
   useEffect(() => {
     const q = placeSearchQuery.trim();
-    if (q.length < 2) {
-      setPlaceResults([]);
-      return;
-    }
+    if (q.length < 2) return;
 
     const timer = setTimeout(() => {
       setSearchingPlaces(true);
       fetch(`/api/routes/geocode?q=${encodeURIComponent(q)}`)
         .then((r) => (r.ok ? r.json() : []))
         .then((data) => {
-          if (Array.isArray(data)) setPlaceResults(data);
+          if (Array.isArray(data)) setRawPlaceResults(data);
         })
         .catch(() => {})
         .finally(() => setSearchingPlaces(false));
@@ -132,7 +130,7 @@ export const CustomizeHomeModal: React.FC<CustomizeHomeModalProps> = ({
     setNewPlaceLabel('');
     setPlaceSearchQuery('');
     setSelectedSearchResult(null);
-    setPlaceResults([]);
+    setRawPlaceResults([]);
     setShowAddPlaceForm(false);
   };
 

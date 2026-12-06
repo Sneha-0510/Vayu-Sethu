@@ -40,7 +40,6 @@ import {
   deleteReminderFromBackend,
   dispatchBrowserNotification,
   getISTDateAndTime,
-  getISTFutureDateIso,
   getReminderStatusLabel,
 } from '../../utils/smartAlarm';
 import { unlockAlarmAudio, supportsVibration, isAudioUnlocked } from '../../utils/alarmSound';
@@ -132,8 +131,9 @@ export const SmartAlertsSection: React.FC<SmartAlertsSectionProps> = ({
     fullName: activeLocationName,
     coordinates: activeCoordinates,
   });
-  const [locationResults, setLocationResults] = useState<PlaceMatch[]>([]);
+  const [rawLocationResults, setRawLocationResults] = useState<PlaceMatch[]>([]);
   const [showLocationDropdown, setShowLocationDropdown] = useState<boolean>(false);
+  const locationResults = !showLocationDropdown || locationQuery.trim().length < 2 ? [] : rawLocationResults;
   const [searchingLocation, setSearchingLocation] = useState<boolean>(false);
 
   // Step 3: Date, time, recurring days & AI Best Time
@@ -192,7 +192,7 @@ export const SmartAlertsSection: React.FC<SmartAlertsSectionProps> = ({
   }, []);
 
   useEffect(() => {
-    loadAllReminders();
+    void Promise.resolve().then(() => loadAllReminders());
     const onUpdated = () => {
       fetchRemindersFromBackend().then(setReminders);
     };
@@ -200,47 +200,51 @@ export const SmartAlertsSection: React.FC<SmartAlertsSectionProps> = ({
     return () => window.removeEventListener('vayu-reminders-updated', onUpdated);
   }, [loadAllReminders]);
 
-  // Apply transferred checklist draft from Health Advisory seamlessly
+  // Apply transferred checklist draft from Health Advisor seamlessly
   useEffect(() => {
     if (!draftFromHealth) return;
-    if (draftFromHealth.activity) {
-      const matchedOpt = ACTIVITY_OPTIONS.find(
-        (o) => o.label.toLowerCase() === draftFromHealth.activity?.toLowerCase()
-      );
-      if (matchedOpt) {
-        setSelectedActivity(matchedOpt.id);
-      } else {
-        setSelectedActivity('Custom');
-        setCustomActivityText(draftFromHealth.activity);
+    const draft = draftFromHealth;
+    const timer = setTimeout(() => {
+      if (draft.activity) {
+        const matchedOpt = ACTIVITY_OPTIONS.find(
+          (o) => o.label.toLowerCase() === draft.activity?.toLowerCase()
+        );
+        if (matchedOpt) {
+          setSelectedActivity(matchedOpt.id);
+        } else {
+          setSelectedActivity('Custom');
+          setCustomActivityText(draft.activity);
+        }
       }
-    }
-    if (draftFromHealth.locationName && draftFromHealth.coordinates) {
-      setSelectedLocation({
-        name: draftFromHealth.locationName,
-        fullName: draftFromHealth.locationFullName || draftFromHealth.locationName,
-        coordinates: draftFromHealth.coordinates,
-      });
-      setLocationQuery(draftFromHealth.locationName);
-    }
-    if (draftFromHealth.date) setDate(draftFromHealth.date);
-    if (draftFromHealth.time) setTime(draftFromHealth.time);
-    if (draftFromHealth.title) setReminderTitle(draftFromHealth.title);
-    if (draftFromHealth.checklistItems && draftFromHealth.checklistItems.length > 0) {
-      setChecklist(
-        draftFromHealth.checklistItems.map((c, idx) => ({
-          id: `hc-${Date.now()}-${idx}`,
-          text: c.text,
-          checked: Boolean(c.checked),
-          source: c.source || 'personal',
-        }))
+      if (draft.locationName && draft.coordinates) {
+        setSelectedLocation({
+          name: draft.locationName,
+          fullName: draft.locationFullName || draft.locationName,
+          coordinates: draft.coordinates,
+        });
+        setLocationQuery(draft.locationName);
+      }
+      if (draft.date) setDate(draft.date);
+      if (draft.time) setTime(draft.time);
+      if (draft.title) setReminderTitle(draft.title);
+      if (draft.checklistItems && draft.checklistItems.length > 0) {
+        setChecklist(
+          draft.checklistItems.map((c, idx) => ({
+            id: `hc-${Date.now()}-${idx}`,
+            text: c.text,
+            checked: Boolean(c.checked),
+            source: c.source || 'personal',
+          }))
+        );
+      }
+      setEditingReminderId(null);
+      setAiDecision('pending');
+      setFeedbackBanner(
+        'Transferred checklist and conditions from Health Advisor. Review or schedule your reminder below.'
       );
-    }
-    setEditingReminderId(null);
-    setAiDecision('pending');
-    setFeedbackBanner(
-      'Transferred checklist and conditions from Health Advisory. Review or schedule your reminder below.'
-    );
-    onClearDraft?.();
+      onClearDraft?.();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [draftFromHealth, onClearDraft]);
 
   // Scroll to focused reminder if opened from AlarmOverlay "View Checklist"
@@ -256,10 +260,7 @@ export const SmartAlertsSection: React.FC<SmartAlertsSectionProps> = ({
   // Real location autocomplete search via /api/routes/geocode
   useEffect(() => {
     const q = locationQuery.trim();
-    if (!showLocationDropdown || q.length < 2) {
-      setLocationResults([]);
-      return;
-    }
+    if (!showLocationDropdown || q.length < 2) return;
     const timer = setTimeout(() => {
       setSearchingLocation(true);
       fetch(
@@ -267,7 +268,7 @@ export const SmartAlertsSection: React.FC<SmartAlertsSectionProps> = ({
       )
         .then((r) => (r.ok ? r.json() : []))
         .then((data) => {
-          if (Array.isArray(data)) setLocationResults(data.slice(0, 7));
+          if (Array.isArray(data)) setRawLocationResults(data.slice(0, 7));
         })
         .catch(() => {})
         .finally(() => setSearchingLocation(false));
@@ -1590,6 +1591,3 @@ export const SmartAlertsSection: React.FC<SmartAlertsSectionProps> = ({
     </div>
   );
 };
-
-// Keep reference used when quick-picking future IST dates
-export { getISTFutureDateIso };

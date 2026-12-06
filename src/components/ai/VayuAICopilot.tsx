@@ -128,14 +128,23 @@ I'm continuously analyzing real-time air quality, weather conditions, and pollut
     }
   };
 
+  const handleSendRef = useRef(handleSend);
+  useEffect(() => {
+    handleSendRef.current = handleSend;
+  });
+
   useEffect(() => {
     if (externalPrompt && externalPrompt.trim()) {
-      setIsOpen(true);
-      setIsMinimized(false);
-      handleSend(externalPrompt);
-      if (onClearExternalPrompt) onClearExternalPrompt();
+      const promptText = externalPrompt;
+      const timer = setTimeout(() => {
+        setIsOpen(true);
+        setIsMinimized(false);
+        void handleSendRef.current(promptText);
+        if (onClearExternalPrompt) onClearExternalPrompt();
+      }, 0);
+      return () => clearTimeout(timer);
     }
-  }, [externalPrompt]);
+  }, [externalPrompt, onClearExternalPrompt]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -219,11 +228,6 @@ I'm continuously analyzing real-time air quality, weather conditions, and pollut
             <span>
               Real-time Air Quality: <strong className="text-teal-deep font-semibold">AQI {telemetryContext.aqi ?? '—'}</strong> ({telemetryContext.category || 'Live'})
             </span>
-            <div className="flex items-center gap-4">
-              <span>PM2.5: <strong className="text-teal-deep">{telemetryContext.pm25 ? `${telemetryContext.pm25} µg/m³` : '—'}</strong></span>
-              <span>PM10: <strong className="text-teal-deep">{telemetryContext.pm10 ? `${telemetryContext.pm10} µg/m³` : '—'}</strong></span>
-              <span>Dominant: <strong className="text-teal-deep uppercase">{telemetryContext.dominantPollutant || 'PM2.5'}</strong></span>
-            </div>
           </div>
         )}
 

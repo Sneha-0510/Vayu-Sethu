@@ -44,7 +44,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'home', label: 'Home', icon: LayoutDashboard },
     { id: 'explore', label: 'Explore', icon: Compass, badge: 'Discover' },
     { id: 'routes', label: 'Routes', icon: Navigation, badge: 'Clean Air' },
-    { id: 'health', label: 'Health Advisory', icon: HeartPulse },
+    { id: 'health', label: 'Health Advisor', icon: HeartPulse },
     { id: 'smart-alerts', label: 'Smart Alerts', icon: BellRing },
     { id: 'vayu-ai', label: 'Vayu AI', icon: Sparkles, badge: 'Copilot' },
   ];

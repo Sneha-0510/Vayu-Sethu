@@ -13,7 +13,8 @@ import { CrowdsourcedMapSection } from './components/crowdsource/CrowdsourcedMap
 import { SmartAlertsSection } from './components/alerts/SmartAlertsSection';
 import { ExposureHistorySection } from './components/history/ExposureHistorySection';
 import { OnboardingModal } from './components/onboarding/OnboardingModal';
-import { VayuGuideTour, hasCompletedVayuTour } from './components/guide/VayuGuideTour';
+import { VayuGuideTour } from './components/guide/VayuGuideTour';
+import { hasCompletedVayuTour } from './utils/vayuTour';
 import { VayuAICopilot } from './components/ai/VayuAICopilot';
 import type { StationData } from './types/airQuality';
 import { useAirQualityData } from './hooks/useAirQualityData';
@@ -111,7 +112,7 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    checkBackendHealth();
+    void Promise.resolve().then(() => checkBackendHealth());
     const cleanupAudio = registerPassiveAudioUnlock();
     return () => {
       cleanupAudio();
@@ -362,7 +363,7 @@ export const App: React.FC = () => {
       case 'health':
       case 'prediction':
         return {
-          title: 'Health Advisory & 24h Forecast',
+          title: 'Health Advisor & 24h Forecast',
           subtitle: 'Easy-to-understand outdoor precautions and hourly outlook',
         };
       case 'smart-alerts':
@@ -750,9 +751,6 @@ export const App: React.FC = () => {
               <span className="font-serif font-bold text-teal-deep">VAYU SETHU</span>
               <span className="text-teal-atmospheric">•</span>
               <span className="italic font-serif text-teal-storm">One platform. Every breath accounted for.</span>
-            </div>
-            <div className="text-teal-storm text-[11px]">
-              CPCB/WAQI Physical Monitors, Open-Meteo CAMS & OSRM • {activeLocation.name}
             </div>
           </footer>
         </main>

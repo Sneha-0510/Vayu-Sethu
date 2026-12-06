@@ -102,8 +102,9 @@ export const SmartAlarmModal: React.FC<SmartAlarmModalProps> = ({
     fullName: 'Cubbon Park, Bengaluru',
     coordinates: [12.9760, 77.5990],
   });
-  const [aiPlaceResults, setAiPlaceResults] = useState<PlaceMatch[]>([]);
+  const [rawAiPlaceResults, setRawAiPlaceResults] = useState<PlaceMatch[]>([]);
   const [showAiPlaceResults, setShowAiPlaceResults] = useState(false);
+  const aiPlaceResults = !showAiPlaceResults || aiPlaceQuery.trim().length < 3 ? [] : rawAiPlaceResults;
   const [aiActivity, setAiActivity] = useState<'jogging' | 'cycling' | 'walking' | 'commute' | 'visiting'>('jogging');
   const [aiTime, setAiTime] = useState('06:30');
   const [aiDate, setAiDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -130,15 +131,12 @@ export const SmartAlarmModal: React.FC<SmartAlarmModalProps> = ({
   // Autocomplete search for Mode B location
   useEffect(() => {
     const q = aiPlaceQuery.trim();
-    if (!showAiPlaceResults || q.length < 3) {
-      setAiPlaceResults([]);
-      return;
-    }
+    if (!showAiPlaceResults || q.length < 3) return;
     const timer = setTimeout(() => {
       fetch(`/api/routes/geocode?q=${encodeURIComponent(q)}`)
         .then((r) => (r.ok ? r.json() : []))
         .then((data) => {
-          if (Array.isArray(data)) setAiPlaceResults(data.slice(0, 6));
+          if (Array.isArray(data)) setRawAiPlaceResults(data.slice(0, 6));
         })
         .catch(() => {});
     }, 350);

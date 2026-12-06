@@ -23,14 +23,12 @@ import type { LiveAirQualityState } from '../../types/openMeteo';
 import type { CPCBCalculationResult } from '../../utils/cpcbAqiCalculator';
 import type { ActiveLocationInfo } from '../../hooks/useAirQualityData';
 import { getAQIMeta } from '../../utils/aqiUtils';
-import {
-  AtmosphericBackground,
-  resolveWeatherAtmosphere,
-} from '../atmospheric/AtmosphericBackground';
+import { AtmosphericBackground } from '../atmospheric/AtmosphericBackground';
 import { AtmosphereControl } from '../atmospheric/AtmosphereControl';
 import {
   loadAtmosphereTheme,
   saveAtmosphereTheme,
+  resolveWeatherAtmosphere,
   type AtmosphereTheme,
 } from '../../utils/atmosphereSettings';
 import {
